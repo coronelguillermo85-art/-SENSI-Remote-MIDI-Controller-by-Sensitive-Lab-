@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>SENSI Controller</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
+
+:root {
+  --bg:     #0a0a0f;
+  --bg2:    #111118;
+  --bg3:    #18181f;
+  --panel:  #13131a;
+  --border: rgba(255,255,255,0.06);
+  --cyan:   #00e5ff;
+  --mag:    #ff00aa;
+  --yellow: #ffe600;
+  --green:  #00ff88;
+  --red:    #ff3355;
+  --dim:    rgba(255,255,255,0.04);
+  --font:   'Share Tech Mono', monospace;
+  --title:  'Orbitron', sans-serif;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; user-select:none;
+    -webkit-tap-highlight-color:transparent; }
+html,body { width:100%; height:100%; overflow:hidden;
+  background:var(--bg); font-family:var(--font); color:#bbb; }
+
+body {
+  display:flex; flex-direction:column;
+}
+
+/* ── TOP BAR ── */
+#topbar {
+  height:42px; flex-shrink:0;
+  display:flex; align-items:center; gap:16px;
+  padding:0 18px;
+  background:var(--bg2);
+  border-bottom:1px solid var(--border);
+}
+#topbar h1 {
+  font-family:var(--title); font-size:14px; font-weight:900; letter-spacing:4px;
+  background:linear-gradient(90deg,var(--cyan),var(--mag));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+}
+.top-sep { width:1px; height:20px; background:var(--border); }
+
+/* MIDI output selector */
+#midiOutWrap { display:flex; align-items:center; gap:8px; }
+#midiOutWrap label { font-size:10px; color:#555; letter-spacing:1px; }
+#midiOutSel {
+  background:var(--bg3); border:1px solid rgba(255,255,255,0.08);
+  color:#888; padding:4px 8px; border-radius:4px;
+  font-family:var(--font); font-size:11px; cursor:pointer; min-width:180px;
+}
+#midiOutSel:hover { border-color:rgba(0,229,255,0.3); color:var(--cyan); }
+
+/* Channel */
+#chWrap { display:flex; align-items:center; gap:6px; }
+#chWrap label { font-size:10px; color:#555; }
+#chSel { background:var(--bg3); border:1px solid rgba(255,255,255,0.08);
+  color:#888; padding:4px 6px; border-radius:4px; font-family:var(--font); font-size:11px; }
+
+/* Octave */
+.oct-ctrl { display:flex; align-items:center; gap:6px; }
+.oct-ctrl label { font-size:10px; color:#555; letter-spacing:1px; }
+.oct-btn {
+  background:transparent; border:1px solid rgba(0,229,255,0.2);
+  color:var(--cyan); width:24px; height:24px; border-radius:4px;
+  font-size:14px; cursor:pointer; font-family:var(--font); line-height:1;
+}
+.oct-btn:hover { background:rgba(0,229,255,0.1); }
+.oct-btn:active { background:var(--cyan); color:#000; }
+#octNum { font-size:13px; color:var(--cyan); min-width:18px; text-align:center; }
+
+/* Remote pill */
+.remote-pill {
+  margin-left:auto; display:flex; align-items:center; gap:6px;
+  font-size:10px; color:#555; letter-spacing:1px;
+  background:var(--bg3); border:1px solid var(--border);
+  padding:4px 10px; border-radius:20px;
+}
+.remote-pill .dot { width:6px; height:6px; border-radius:50%; background:var(--red); }
+.remote-pill .dot.ok { background:var(--green); box-shadow:0 0 5px var(--green); }
+
+/* MIDI activity */
+.midi-led { width:8px; height:8px; border-radius:50%; background:#1a1a1a; }
+.midi-led.on { background:var(--cyan); box-shadow:0 0 6px var(--cyan); }
+
+/* ── MAIN LAYOUT ── */
+#main {
+  flex:1; display:flex; flex-direction:column; overflow:hidden;
+  padding:12px 16px; gap:12px;
+}
+
+/* ── KNOBS ROW ── */
+#knobsRow {
+  display:flex; align-items:flex-start; gap:8px;
+  flex-shrink:0;
+}
+
+/* LOGO box */
+.logo-box {
+  width:80px; flex-shrink:0;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:4px; height:80px;
+  border:1px solid rgba(0,229,255,0.12); border-radius:8px;
+  background:var(--panel);
+}
+.logo-box .brand { font-family:var(--title); font-size:11px; font-weight:900; letter-spacing:2px;
+  background:linear-gradient(135deg,var(--cyan),var(--mag));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.logo-box .sub { font-size:8px; color:#444; letter-spacing:2px; }
+
+/* Knob group */
+.knob-group {
+  display:flex; gap:6px; flex:1;
+  background:var(--panel); border:1px solid var(--border);
+  border-radius:8px; padding:10px 12px;
+}
+
+.knob-wrap {
+  display:flex; flex-direction:column; align-items:center; gap:5px; flex:1;
+}
+.knob-label { font-size:9px; color:#555; letter-spacing:1px; text-align:center; }
+.knob-val   { font-size:10px; color:var(--cyan); min-height:14px; }
+
+/* SVG knob */
+.knob-svg { cursor:pointer; touch-action:none; }
+.knob-track { fill:none; stroke:#1a1a22; stroke-width:4; }
+.knob-fill  { fill:none; stroke:var(--cyan); stroke-width:4;
+  stroke-linecap:round; transition:stroke-dashoffset 0.05s; }
+.knob-body  { fill:#1a1a28; stroke:rgba(255,255,255,0.08); stroke-width:1; }
+.knob-dot   { fill:var(--cyan); }
+.knob-wrap:nth-child(1) .knob-fill { stroke:var(--cyan); }
+.knob-wrap:nth-child(2) .knob-fill { stroke:var(--cyan); }
+.knob-wrap:nth-child(3) .knob-fill { stroke:#88aaff; }
+.knob-wrap:nth-child(4) .knob-fill { stroke:#88aaff; }
+.knob-wrap:nth-child(5) .knob-fill { stroke:var(--mag); }
+.knob-wrap:nth-child(6) .knob-fill { stroke:var(--mag); }
+.knob-wrap:nth-child(7) .knob-fill { stroke:var(--yellow); }
+.knob-wrap:nth-child(8) .knob-fill { stroke:var(--yellow); }
+
+/* ── BENDERS + TECLADO ── */
+#controlsRow {
+  flex:1; display:flex; gap:10px; min-height:0;
+}
+
+/* Panel benders izquierda */
+#benderPanel {
+  width:90px; flex-shrink:0;
+  background:var(--panel); border:1px solid var(--border); border-radius:8px;
+  padding:10px 8px; display:flex; flex-direction:column; gap:8px;
+  align-items:center;
+}
+#benderPanel .bp-title { font-size:9px; color:#444; letter-spacing:1px; }
+
+/* Pitch bender (slider vertical) */
+.bender-wrap {
+  display:flex; flex-direction:column; align-items:center; gap:5px; flex:1;
+}
+.bender-wrap label { font-size:9px; color:#555; letter-spacing:1px; }
+.bender-val { font-size:10px; color:var(--cyan); }
+
+/* Slider vertical */
+input[type=range].vert {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  -webkit-appearance: slider-vertical;
+  appearance: slider-vertical;
+  width: 28px;
+  flex:1;
+  cursor:pointer;
+  accent-color: var(--cyan);
+}
+input[type=range].vert.mod { accent-color: var(--mag); }
+
+/* Piano */
+#pianoWrap {
+  flex:1; background:var(--panel); border:1px solid var(--border);
+  border-radius:8px; overflow:hidden; display:flex; flex-direction:column;
+}
+#pianoScroll {
+  flex:1; overflow-x:auto; overflow-y:hidden;
+  display:flex; align-items:flex-end;
+  padding:8px 10px;
+  -webkit-overflow-scrolling:touch;
+}
+#pianoKeys { display:flex; position:relative; height:100%; align-items:flex-end; }
+
+/* Teclas */
+.wkey {
+  width:46px; height:140px; flex-shrink:0;
+  background:linear-gradient(180deg,#d0d0d0 0%,#ffffff 60%,#e8e8e8 100%);
+  border:1px solid #999; border-top:1px solid #bbb;
+  border-radius:0 0 6px 6px;
+  position:relative; cursor:pointer;
+  display:flex; align-items:flex-end; justify-content:center;
+  padding-bottom:8px; font-size:10px; color:#aaa; font-family:var(--font);
+  margin-right:2px;
+  box-shadow:0 4px 8px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.8);
+  transition:background 0.04s, transform 0.04s;
+}
+.wkey:hover { background:linear-gradient(180deg,#c8eeff,#eafaff); color:#006; }
+.wkey.pressed {
+  background:linear-gradient(180deg,var(--cyan),#88eeff) !important;
+  color:#003 !important; transform:scaleY(0.97); transform-origin:top;
+  box-shadow:0 2px 4px rgba(0,0,0,0.5);
+}
+
+.bkey {
+  width:28px; height:90px; flex-shrink:0;
+  background:linear-gradient(180deg,#1a1a1a,#2a2a2a 60%,#111);
+  border:1px solid #000; border-radius:0 0 5px 5px;
+  position:absolute; z-index:10; cursor:pointer;
+  box-shadow:2px 4px 8px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.1);
+  transition:background 0.04s, transform 0.04s;
+}
+.bkey:hover { background:linear-gradient(180deg,#222,#333); }
+.bkey.pressed {
+  background:linear-gradient(180deg,var(--mag),#880055) !important;
+  transform:scaleY(0.97); transform-origin:top;
+}
+
+/* Piano info bar */
+.piano-info {
+  height:24px; display:flex; align-items:center; gap:12px;
+  padding:0 12px; border-top:1px solid var(--border);
+  font-size:10px; color:#444;
+}
+.piano-info span { color:var(--cyan); }
+
+/* ── STATUS BAR ── */
+#statusBar {
+  height:28px; flex-shrink:0;
+  display:flex; align-items:center; gap:12px;
+  padding:0 16px; border-top:1px solid var(--border);
+  background:var(--bg2); font-size:10px; color:#444; letter-spacing:1px;
+}
+#statusMsg { flex:1; }
+#lastNote  { color:var(--cyan); min-width:60px; }
+
+/* Scrollbar piano */
+#pianoScroll::-webkit-scrollbar { height:4px; }
+#pianoScroll::-webkit-scrollbar-track { background:transparent; }
+#pianoScroll::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.08); border-radius:2px; }
+
+/* Scanlines sutiles */
+body::after {
+  content:''; position:fixed; inset:0; pointer-events:none; z-index:9999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.04) 3px,rgba(0,0,0,0.04) 4px);
+}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <h1>SENSI</h1>
+  <span style="font-size:9px;color:#444;letter-spacing:2px;">CONTROLLER</span>
+  <div class="top-sep"></div>
+
+  <div id="midiOutWrap">
+    <label>MIDI OUT</label>
+    <select id="midiOutSel"><option>Buscando puertos...</option></select>
+  </div>
+
+  <div class="top-sep"></div>
+  <div id="chWrap">
+    <label>CH</label>
+    <select id="chSel">
+      <option value="1">1</option><option value="2">2</option>
+      <option value="3">3</option><option value="4">4</option>
+      <option value="5">5</option><option value="6">6</option>
+      <option value="7">7</option><option value="8">8</option>
+      <option value="9">9</option><option value="10">10</option>
+      <option value="11">11</option><option value="12">12</option>
+      <option value="13">13</option><option value="14">14</option>
+      <option value="15">15</option><option value="16">16</option>
+    </select>
+  </div>
+
+  <div class="top-sep"></div>
+  <div class="oct-ctrl">
+    <label>OCTAVA</label>
+    <button class="oct-btn" id="octDn">−</button>
+    <span id="octNum">4</span>
+    <button class="oct-btn" id="octUp">+</button>
+  </div>
+
+  <div class="top-sep"></div>
+  <div class="midi-led" id="midiLed"></div>
+
+  <div class="remote-pill" id="remotePill">
+    <div class="dot" id="remoteDot"></div>
+    <span id="remoteLabel">SIN REMOTO</span>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+
+  <!-- KNOBS -->
+  <div id="knobsRow">
+    <div class="logo-box">
+      <span class="brand">SENSI</span>
+      <span class="sub">CONTROLLER</span>
+      <span style="font-size:8px;color:#333;margin-top:2px;">SENSITIVE LAB</span>
+    </div>
+    <div class="knob-group" id="knobGroup">
+      <!-- generado por JS -->
+    </div>
+  </div>
+
+  <!-- BENDERS + PIANO -->
+  <div id="controlsRow">
+
+    <!-- PANEL BENDERS -->
+    <div id="benderPanel">
+      <div class="bp-title">BENDERS</div>
+
+      <div class="bender-wrap">
+        <label>PITCH</label>
+        <input type="range" id="pitchBend" class="vert"
+          min="-8192" max="8191" value="0" step="1">
+        <div class="bender-val" id="pitchVal">0</div>
+      </div>
+
+      <div class="bender-wrap">
+        <label style="color:#994488;">MOD</label>
+        <input type="range" id="modWheel" class="vert mod"
+          min="0" max="127" value="0">
+        <div class="bender-val" id="modVal" style="color:var(--mag);">0</div>
+      </div>
+    </div>
+
+    <!-- PIANO -->
+    <div id="pianoWrap">
+      <div id="pianoScroll">
+        <div id="pianoKeys"></div>
+      </div>
+      <div class="piano-info">
+        SENSI CONTROLLER &nbsp;·&nbsp;
+        2 OCT &nbsp;·&nbsp;
+        ÚLTIMA NOTA: <span id="lastNoteInfo">---</span> &nbsp;·&nbsp;
+        VEL: <span id="lastVelInfo">---</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- STATUS -->
+<div id="statusBar">
+  <div class="midi-led" id="midiLed2"></div>
+  <div id="lastNote">---</div>
+  <div id="statusMsg">Iniciando SENSI Controller...</div>
+  <span id="ipDisplay" style="color:#333;font-size:9px;"></span>
+</div>
+
+<script>
+// ──────────────────────────────────────────────────────────
+// CONSTANTES
+// ──────────────────────────────────────────────────────────
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const IS_BLACK   = [false,true,false,true,false,false,true,false,true,false,true,false];
+
+// Posiciones X de teclas negras dentro de una octava (en px, wkey=48px)
+const BLACK_X = { 1:33, 3:81, 6:177, 8:225, 10:273 };
+const WKEY_W  = 48;
+const WKEY_H  = 140;
+const BKEY_W  = 28;
+const BKEY_H  = 90;
+
+const KNOB_LABELS = ['CUTOFF','RESONANCE','ATTACK','DECAY','REVERB','DELAY','DRIVE','VOLUME'];
+const KNOB_CC     = [74, 71, 73, 72, 91, 93, 21, 7];
+
+// ──────────────────────────────────────────────────────────
+// ESTADO
+// ──────────────────────────────────────────────────────────
+let octave    = 4;
+let midiOut   = null;
+let midiAccess = null;
+let knobVals  = new Array(8).fill(64);
+let pitchVal  = 0;
+let modVal    = 0;
+let activeNotes = new Set();
+
+// ──────────────────────────────────────────────────────────
+// HELPERS MIDI
+// ──────────────────────────────────────────────────────────
+function ch() { return parseInt(document.getElementById('chSel').value) - 1; }
+
+function sendMidi(bytes) {
+  if (midiOut) midiOut.send(bytes);
+  flashLed();
+}
+
+function noteOn(note, vel = 100) {
+  sendMidi([0x90 | ch(), note, vel]);
+  activeNotes.add(note);
+  updateNoteDisplay(note, vel);
+}
+
+function noteOff(note) {
+  sendMidi([0x80 | ch(), note, 0]);
+  activeNotes.delete(note);
+}
+
+function sendCC(cc, val) {
+  sendMidi([0xB0 | ch(), cc, val]);
+}
+
+function sendPitchBend(val) {
+  // val: -8192 a 8191 → 14 bits
+  const v = val + 8192;
+  sendMidi([0xE0 | ch(), v & 0x7F, (v >> 7) & 0x7F]);
+}
+
+function flashLed() {
+  ['midiLed','midiLed2'].forEach(id => {
+    const el = document.getElementById(id);
+    el.classList.add('on');
+    setTimeout(() => el.classList.remove('on'), 60);
+  });
+}
+
+function updateNoteDisplay(note, vel) {
+  const name = NOTE_NAMES[note % 12] + (Math.floor(note/12)-1);
+  document.getElementById('lastNote').textContent      = name + ' v' + vel;
+  document.getElementById('lastNoteInfo').textContent  = name;
+  document.getElementById('lastVelInfo').textContent   = vel;
+}
+
+// ──────────────────────────────────────────────────────────
+// WEB MIDI
+// ──────────────────────────────────────────────────────────
+async function initMIDI() {
+  if (!navigator.requestMIDIAccess) {
+    status('Web MIDI no disponible. Instalá loopMIDI primero.');
+    return;
+  }
+  try {
+    midiAccess = await navigator.requestMIDIAccess({ sysex: false });
+    populatePorts();
+    midiAccess.onstatechange = populatePorts;
+    status('MIDI listo. Seleccioná el puerto de salida (ej: loopMIDI).');
+  } catch(e) {
+    status('Error MIDI: ' + e.message);
+  }
+}
+
+function populatePorts() {
+  const sel = document.getElementById('midiOutSel');
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">— Seleccionar puerto —</option>';
+  for (const [id, port] of midiAccess.outputs) {
+    const opt = document.createElement('option');
+    opt.value = id; opt.textContent = port.name;
+    sel.appendChild(opt);
+  }
+  if (prev) sel.value = prev;
+  // Auto-seleccionar loopMIDI si existe
+  for (const [id, port] of midiAccess.outputs) {
+    if (port.name.toLowerCase().includes('loopmidi') ||
+        port.name.toLowerCase().includes('loop')) {
+      sel.value = id;
+      midiOut = port;
+      status('Auto-conectado a: ' + port.name);
+      break;
+    }
+  }
+}
+
+document.getElementById('midiOutSel').addEventListener('change', function() {
+  midiOut = midiAccess?.outputs.get(this.value) || null;
+  status(midiOut ? '✓ MIDI OUT: ' + midiOut.name : 'Sin puerto MIDI seleccionado');
+});
+
+// ──────────────────────────────────────────────────────────
+// KNOBS
+// ──────────────────────────────────────────────────────────
+const KNOB_R    = 22;   // radio del track
+const KNOB_CIRC = 2 * Math.PI * KNOB_R;
+const START_ANG = 225;  // grados — inicio del arco
+const SWEEP     = 270;  // barrido total en grados
+
+function buildKnobs() {
+  const group = document.getElementById('knobGroup');
+  group.innerHTML = '';
+
+  for (let i = 0; i < 8; i++) {
+    const wrap = document.createElement('div');
+    wrap.className = 'knob-wrap';
+
+    // Label
+    const lbl = document.createElement('div');
+    lbl.className = 'knob-label';
+    lbl.textContent = KNOB_LABELS[i];
+
+    // SVG knob
+    const size = 54;
+    const cx = size/2, cy = size/2;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('width', size);
+    svg.setAttribute('height', size);
+    svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+    svg.classList.add('knob-svg');
+
+    // Track (fondo del arco)
+    const trackArc = makeArc(cx, cy, KNOB_R, START_ANG, START_ANG + SWEEP);
+    trackArc.classList.add('knob-track');
+
+    // Fill (arco de valor)
+    const fillArc = makeArc(cx, cy, KNOB_R, START_ANG, START_ANG + SWEEP);
+    fillArc.classList.add('knob-fill');
+    fillArc.id = `kf${i}`;
+
+    // Cuerpo del knob
+    const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circle.setAttribute('cx', cx); circle.setAttribute('cy', cy);
+    circle.setAttribute('r', KNOB_R - 6);
+    circle.classList.add('knob-body');
+
+    // Dot indicador
+    const dot = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    dot.setAttribute('r', 2.5);
+    dot.classList.add('knob-dot');
+    dot.id = `kd${i}`;
+
+    svg.appendChild(trackArc);
+    svg.appendChild(fillArc);
+    svg.appendChild(circle);
+    svg.appendChild(dot);
+
+    // Valor
+    const valEl = document.createElement('div');
+    valEl.className = 'knob-val';
+    valEl.id = `kv${i}`;
+    valEl.textContent = knobVals[i];
+
+    wrap.appendChild(lbl);
+    wrap.appendChild(svg);
+    wrap.appendChild(valEl);
+    group.appendChild(wrap);
+
+    // Interacción drag vertical
+    setupKnobDrag(svg, i);
+    updateKnobVisual(i);
+  }
+}
+
+function makeArc(cx, cy, r, startDeg, endDeg) {
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('d', describeArc(cx, cy, r, startDeg, endDeg));
+  path.setAttribute('fill','none');
+  path.setAttribute('stroke-width','4');
+  path.setAttribute('stroke-linecap','round');
+  return path;
+}
+
+function polarToXY(cx, cy, r, angleDeg) {
+  const rad = (angleDeg - 90) * Math.PI / 180;
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+}
+
+function describeArc(cx, cy, r, startDeg, endDeg) {
+  const s = polarToXY(cx, cy, r, startDeg);
+  const e = polarToXY(cx, cy, r, endDeg);
+  const large = (endDeg - startDeg) > 180 ? 1 : 0;
+  return `M ${s.x} ${s.y} A ${r} ${r} 0 ${large} 1 ${e.x} ${e.y}`;
+}
+
+function updateKnobVisual(i) {
+  const val = knobVals[i]; // 0-127
+  const frac = val / 127;
+  const endAng = START_ANG + SWEEP * frac;
+  const cx = 27, cy = 27;
+
+  const fill = document.getElementById(`kf${i}`);
+  if (fill) fill.setAttribute('d', describeArc(cx, cy, KNOB_R, START_ANG, endAng));
+
+  const dot = document.getElementById(`kd${i}`);
+  if (dot) {
+    const p = polarToXY(cx, cy, KNOB_R - 6, endAng);
+    dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y);
+  }
+
+  const valEl = document.getElementById(`kv${i}`);
+  if (valEl) valEl.textContent = val;
+}
+
+function setupKnobDrag(svg, idx) {
+  let startY = 0, startVal = 0, dragging = false;
+
+  const onMove = (e) => {
+    if (!dragging) return;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    const delta = startY - clientY; // arrastrar hacia arriba = aumentar
+    const newVal = Math.max(0, Math.min(127, Math.round(startVal + delta * 0.8)));
+    if (newVal !== knobVals[idx]) {
+      knobVals[idx] = newVal;
+      updateKnobVisual(idx);
+      sendCC(KNOB_CC[idx], newVal);
+    }
+  };
+
+  const onUp = () => { dragging = false; };
+
+  svg.addEventListener('mousedown', (e) => {
+    dragging = true; startY = e.clientY; startVal = knobVals[idx];
+    e.preventDefault();
+  });
+  svg.addEventListener('touchstart', (e) => {
+    dragging = true; startY = e.touches[0].clientY; startVal = knobVals[idx];
+    e.preventDefault();
+  }, { passive: false });
+
+  // Double click = reset a 64
+  svg.addEventListener('dblclick', () => {
+    knobVals[idx] = 64;
+    updateKnobVisual(idx);
+    sendCC(KNOB_CC[idx], 64);
+  });
+
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup',   onUp);
+  window.addEventListener('touchmove', onMove, { passive: false });
+  window.addEventListener('touchend',  onUp);
+}
+
+// ──────────────────────────────────────────────────────────
+// PITCH BENDER (auto-centra al soltar)
+// ──────────────────────────────────────────────────────────
+const pitchSlider = document.getElementById('pitchBend');
+const pitchValEl  = document.getElementById('pitchVal');
+
+pitchSlider.addEventListener('input', function() {
+  const v = parseInt(this.value);
+  pitchValEl.textContent = v;
+  sendPitchBend(v);
+});
+pitchSlider.addEventListener('mouseup',  centerPitch);
+pitchSlider.addEventListener('touchend', centerPitch);
+
+function centerPitch() {
+  pitchSlider.value = 0;
+  pitchValEl.textContent = '0';
+  sendPitchBend(0);
+}
+
+// MOD WHEEL
+const modSlider = document.getElementById('modWheel');
+const modValEl  = document.getElementById('modVal');
+
+modSlider.addEventListener('input', function() {
+  const v = parseInt(this.value);
+  modValEl.textContent = v;
+  sendCC(1, v); // CC 1 = Mod Wheel
+});
+
+// ──────────────────────────────────────────────────────────
+// PIANO 2 OCTAVAS
+// ──────────────────────────────────────────────────────────
+function buildPiano() {
+  const container = document.getElementById('pianoKeys');
+  container.innerHTML = '';
+
+  const startNote = octave * 12;      // e.g. octava 4 = MIDI 48
+  const endNote   = startNote + 24;   // 2 octavas = 25 notas
+
+  let wIdx = 0; // contador de teclas blancas para posición
+
+  // Primero teclas blancas
+  for (let n = startNote; n <= endNote; n++) {
+    const step = n % 12;
+    if (IS_BLACK[step]) continue;
+
+    const key = document.createElement('div');
+    key.className = 'wkey';
+    key.dataset.note = n;
+    key.dataset.widx  = wIdx;
+    const name = NOTE_NAMES[step] + Math.floor(n/12 - 1);
+    key.textContent = name;
+
+    addNoteEvents(key, n);
+    container.appendChild(key);
+    wIdx++;
+  }
+
+  // Luego teclas negras (posición absoluta)
+  let wPos = 0;
+  for (let n = startNote; n <= endNote; n++) {
+    const step = n % 12;
+    if (!IS_BLACK[step]) { wPos++; continue; }
+
+    // Posición X según nota dentro de la octava
+    const octStart = Math.floor(n / 12) * 12;
+    const localStep = n - octStart;
+    // contar cuántas blancas hay antes en TODA la secuencia hasta esta nota
+    let wCount = 0;
+    for (let m = startNote; m < n; m++) {
+      if (!IS_BLACK[m % 12]) wCount++;
+    }
+
+    const key = document.createElement('div');
+    key.className = 'bkey';
+    key.dataset.note = n;
+    // La tecla negra se centra entre la blanca anterior y la siguiente
+    key.style.left = (wCount * (WKEY_W + 2) + (WKEY_W + 2) - BKEY_W/2 - 8) + 'px';
+    key.style.top  = '8px';
+
+    addNoteEvents(key, n);
+    container.appendChild(key);
+  }
+}
+
+function addNoteEvents(key, note) {
+  const getVel = () => {
+    // Velocidad fija por ahora — se puede agregar aftertouch después
+    return 100;
+  };
+
+  // Mouse
+  key.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    key.classList.add('pressed');
+    noteOn(note, getVel());
+  });
+  key.addEventListener('mouseenter', (e) => {
+    if (e.buttons === 1) {
+      key.classList.add('pressed');
+      noteOn(note, getVel());
+    }
+  });
+  key.addEventListener('mouseup',    () => { key.classList.remove('pressed'); noteOff(note); });
+  key.addEventListener('mouseleave', () => { if (key.classList.contains('pressed')) { key.classList.remove('pressed'); noteOff(note); } });
+
+  // Touch (multitouch)
+  key.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    key.classList.add('pressed');
+    noteOn(note, getVel());
+  }, { passive: false });
+  key.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    key.classList.remove('pressed');
+    noteOff(note);
+  }, { passive: false });
+}
+
+// Octave controls
+document.getElementById('octUp').addEventListener('click', () => {
+  if (octave < 7) { octave++; document.getElementById('octNum').textContent = octave; buildPiano(); }
+});
+document.getElementById('octDn').addEventListener('click', () => {
+  if (octave > 0) { octave--; document.getElementById('octNum').textContent = octave; buildPiano(); }
+});
+
+// Teclado físico del PC (opcional)
+const KEY_MAP = {
+  'a':'C','w':'C#','s':'D','e':'D#','d':'E','f':'F',
+  't':'F#','g':'G','y':'G#','h':'A','u':'A#','j':'B',
+  'k':'C+', // siguiente octava
+};
+document.addEventListener('keydown', (e) => {
+  if (e.repeat || e.target.tagName === 'SELECT') return;
+  const map = KEY_MAP[e.key.toLowerCase()];
+  if (!map) return;
+  const noteName = map.replace('+','');
+  const oct = map.includes('+') ? octave + 1 : octave;
+  const idx = NOTE_NAMES.indexOf(noteName);
+  if (idx < 0) return;
+  const midiNote = (oct + 1) * 12 + idx;
+  noteOn(midiNote, 100);
+  // Highlight key
+  const el = document.querySelector(`.wkey[data-note="${midiNote}"], .bkey[data-note="${midiNote}"]`);
+  if (el) el.classList.add('pressed');
+});
+document.addEventListener('keyup', (e) => {
+  const map = KEY_MAP[e.key.toLowerCase()];
+  if (!map) return;
+  const noteName = map.replace('+','');
+  const oct = map.includes('+') ? octave + 1 : octave;
+  const idx = NOTE_NAMES.indexOf(noteName);
+  if (idx < 0) return;
+  const midiNote = (oct + 1) * 12 + idx;
+  noteOff(midiNote);
+  const el = document.querySelector(`.wkey[data-note="${midiNote}"], .bkey[data-note="${midiNote}"]`);
+  if (el) el.classList.remove('pressed');
+});
+
+// ──────────────────────────────────────────────────────────
+// ELECTRON REMOTE
+// ──────────────────────────────────────────────────────────
+function initElectron() {
+  if (!window.sensi) return;
+
+  window.sensi.onLocalIP((ip) => {
+    document.getElementById('ipDisplay').textContent = `📱 http://${ip}:9001/remote`;
+    status(`Listo · Control remoto: http://${ip}:9001/remote`);
+  });
+
+  window.sensi.onRemoteCount((n) => {
+    const dot = document.getElementById('remoteDot');
+    const lbl = document.getElementById('remoteLabel');
+    dot.className = 'dot' + (n > 0 ? ' ok' : '');
+    lbl.textContent = n > 0 ? `${n} REMOTO CONECTADO` : 'SIN REMOTO';
+  });
+
+  window.sensi.onRemoteCmd((cmd) => {
+    if (cmd.type === 'note') {
+      noteOn(cmd.note, cmd.vel || 100);
+      setTimeout(() => noteOff(cmd.note), cmd.dur || 300);
+    } else if (cmd.type === 'cc') {
+      sendCC(cmd.cc, cmd.val);
+      if (cmd.cc === 1) { modSlider.value = cmd.val; modValEl.textContent = cmd.val; }
+    } else if (cmd.type === 'pitch') {
+      sendPitchBend(cmd.val);
+      pitchSlider.value = cmd.val; pitchValEl.textContent = cmd.val;
+    } else if (cmd.type === 'knob') {
+      knobVals[cmd.idx] = cmd.val;
+      updateKnobVisual(cmd.idx);
+      sendCC(KNOB_CC[cmd.idx], cmd.val);
+    }
+  });
+}
+
+// ──────────────────────────────────────────────────────────
+// STATUS
+// ──────────────────────────────────────────────────────────
+function status(msg) {
+  document.getElementById('statusMsg').textContent = msg;
+}
+
+// ──────────────────────────────────────────────────────────
+// INIT
+// ──────────────────────────────────────────────────────────
+(async () => {
+  buildKnobs();
+  buildPiano();
+  await initMIDI();
+  initElectron();
+  status('SENSI Controller listo · Seleccioná el puerto MIDI de salida arriba');
+})();
+</script>
+</body>
+</html>

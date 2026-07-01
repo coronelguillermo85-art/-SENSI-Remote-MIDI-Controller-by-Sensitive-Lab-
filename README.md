@@ -35,6 +35,7 @@ La lógica de la aplicación se ejecuta de manera privada bajo el siguiente ecos
 ---
 *Desarrollado por Guillermo Coronel — Sensitive Lab.*
 <img width="1254" height="1254" alt="image" src="https://github.com/user-attachments/assets/c5e3c406-815f-4070-9549-3ba61f4b2180" />
+<img width="1079" height="408" alt="image" src="https://github.com/user-attachments/assets/a022c0a8-1166-4866-9d19-1dbd4ba2c8cc" />
 
 ---
 *Desarrollado por Guillermo Coronel — Sensitive Lab.*

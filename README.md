@@ -4,11 +4,6 @@ Un controlador MIDI por software de alto rendimiento inspirado en el diseño del
 
 Este proyecto forma parte de **SENSI**, un ecosistema de hardware e instrumentos electrónicos DIY diseñados para ofrecer interfaces táctiles, secuenciadores avanzados y herramientas de código abierto para músicos.
 
-## 🚀 Características Principales
-* **Interfaz de Escritorio Completa:** Teclado de 2 octavas con Pitch Bender y Modulation Wheel integrados.
-* **8 Knobs Asignables:** Mapeados directamente a parámetros MIDI esenciales (Cutoff, Reverb, Delay, Volumen).
-* **Control Remoto Inalámbrico:** Permite utilizar la pantalla de cualquier celular vía WiFi para controlar los pads, el piano y los potenciómetros táctiles en tiempo real, con latencia ultra baja.
-* **Integración Nativa:** Compatible con cualquier DAW del mercado (Reaper, FL Studio, Ableton Live) reconociéndolo como un dispositivo de hardware físico del sistema.
 
 ## 🛠️ Arquitectura y Tecnologías Utilizadas
 La lógica de la aplicación se ejecuta de manera privada bajo el siguiente ecosistema técnico:
